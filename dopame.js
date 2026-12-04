@@ -210,18 +210,54 @@
     });
   }
 
-  function addStatsButton() {
-    if (document.getElementById("__dopame_stats_button")) return;
-    var button = document.createElement("button");
-    button.id = "__dopame_stats_button";
-    button.type = "button";
-    button.textContent = "维基统计";
-    button.style.cssText =
-      "position:fixed;right:16px;bottom:16px;z-index:2147483646;border:1px solid #bbb;" +
-      "background:#fafafa;color:#222;border-radius:999px;padding:6px 14px;cursor:pointer;" +
-      "font:13px/1.2 system-ui;box-shadow:0 2px 8px rgba(0,0,0,.12)";
-    button.onclick = showStats;
-    document.body.appendChild(button);
+  function addToolbar() {
+    if (document.getElementById("__dopame_toolbar")) return;
+    var bar = document.createElement("div");
+    bar.id = "__dopame_toolbar";
+    bar.style.cssText =
+      "position:fixed;right:16px;bottom:16px;z-index:2147483646;" +
+      "display:flex;flex-direction:column;gap:8px;align-items:flex-end";
+
+    var btnCss =
+      "border:1px solid #bbb;background:#fafafa;color:#222;border-radius:999px;" +
+      "padding:6px 14px;cursor:pointer;font:13px/1.2 system-ui;box-shadow:0 2px 8px rgba(0,0,0,.12)";
+
+    var newWinBtn = document.createElement("button");
+    newWinBtn.id = "__dopame_newwindow";
+    newWinBtn.type = "button";
+    newWinBtn.textContent = "新窗口";
+    newWinBtn.title = "再开一个 TiddlyWiki 窗口，两个窗口共用同一份维基";
+    newWinBtn.style.cssText = btnCss;
+    newWinBtn.onclick = openSecondWindow;
+
+    var paletteBtn = document.createElement("button");
+    paletteBtn.id = "__dopame_palette_button";
+    paletteBtn.type = "button";
+    paletteBtn.textContent = "快速跳转";
+    paletteBtn.title = "按关键字快速跳转条目 (Ctrl+K)";
+    paletteBtn.style.cssText = btnCss;
+    paletteBtn.onclick = showPalette;
+
+    var exportBtn = document.createElement("button");
+    exportBtn.id = "__dopame_export_button";
+    exportBtn.type = "button";
+    exportBtn.textContent = "导出 Markdown";
+    exportBtn.title = "将维基条目导出为 Markdown";
+    exportBtn.style.cssText = btnCss;
+    exportBtn.onclick = showExport;
+
+    var statsBtn = document.createElement("button");
+    statsBtn.id = "__dopame_stats_button";
+    statsBtn.type = "button";
+    statsBtn.textContent = "维基统计";
+    statsBtn.style.cssText = btnCss;
+    statsBtn.onclick = showStats;
+
+    bar.appendChild(newWinBtn);
+    bar.appendChild(paletteBtn);
+    bar.appendChild(exportBtn);
+    bar.appendChild(statsBtn);
+    document.body.appendChild(bar);
   }
 
   // Dopame has no launcher gesture for a second window: an app opens one with acde:open.
@@ -238,29 +274,319 @@
       });
   }
 
-  function addNewWindowButton() {
-    if (document.getElementById("__dopame_newwindow")) return;
-    var button = document.createElement("button");
-    button.id = "__dopame_newwindow";
-    button.type = "button";
-    button.textContent = "新窗口";
-    button.title = "再开一个 TiddlyWiki 窗口，两个窗口共用同一份维基";
-    button.style.cssText =
-      "position:fixed;right:16px;bottom:56px;z-index:2147483646;border:1px solid #bbb;" +
-      "background:#fafafa;color:#222;border-radius:999px;padding:6px 14px;cursor:pointer;" +
-      "font:13px/1.2 system-ui;box-shadow:0 2px 8px rgba(0,0,0,.12)";
-    button.onclick = openSecondWindow;
-    document.body.appendChild(button);
+  // Quick-jump palette (Ctrl+K or "快速跳转" button).
+  function showPalette() {
+    var existing = document.getElementById("__dopame_palette");
+    if (existing) {
+      var existingInput = existing.querySelector("input");
+      if (existingInput) existingInput.focus();
+      return;
+    }
+
+    var overlay = document.createElement("div");
+    overlay.id = "__dopame_palette";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "快速跳转");
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.35);" +
+      "display:flex;align-items:flex-start;justify-content:center;padding-top:12vh";
+
+    var box = document.createElement("div");
+    box.style.cssText =
+      "width:min(520px,92vw);max-height:70vh;display:flex;flex-direction:column;" +
+      "background:#fff;color:#222;border:1px solid #ccc;border-radius:12px;padding:14px 16px;" +
+      "box-shadow:0 12px 32px rgba(0,0,0,.22);font:14px/1.5 system-ui";
+    box.onclick = function (e) { e.stopPropagation(); };
+
+    var header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px";
+    header.innerHTML = '<strong>快速跳转</strong>';
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "关闭快速跳转");
+    closeBtn.textContent = "✕";
+    closeBtn.style.cssText = "border:0;background:transparent;font-size:16px;cursor:pointer;line-height:1";
+    header.appendChild(closeBtn);
+
+    var input = document.createElement("input");
+    input.type = "search";
+    input.setAttribute("aria-label", "搜索条目");
+    input.placeholder = "输入关键字快速跳转条目…";
+    input.style.cssText =
+      "width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #bbb;border-radius:8px;font:14px system-ui";
+
+    var list = document.createElement("div");
+    list.style.cssText = "margin-top:10px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;max-height:46vh";
+
+    function close() {
+      document.removeEventListener("keydown", onEsc, true);
+      overlay.remove();
+    }
+
+    function navigateTo(title) {
+      close();
+      if (window.$tw && window.$tw.rootWidget) {
+        window.$tw.rootWidget.dispatchEvent({ type: "tm-navigate", navigateTo: title });
+      }
+    }
+
+    var currentMatches = [];
+    function renderList() {
+      list.innerHTML = "";
+      currentMatches = [];
+      var tw = window.$tw;
+      if (!tw || !tw.wiki) {
+        list.innerHTML = '<p style="margin:6px 0;color:#666">维基还在启动。</p>';
+        return;
+      }
+      var q = input.value.trim().toLowerCase();
+      var titles = tw.wiki.filterTiddlers("[!is[system]]");
+      for (var i = 0; i < titles.length && currentMatches.length < 30; i++) {
+        var title = titles[i];
+        var tiddler = tw.wiki.getTiddler(title);
+        var tags = (tiddler && tiddler.fields.tags) || [];
+        var text = tw.wiki.getTiddlerText(title) || "";
+        var tagStr = tags.join(" ");
+        if (!q || title.toLowerCase().indexOf(q) !== -1 || tagStr.toLowerCase().indexOf(q) !== -1 || text.toLowerCase().indexOf(q) !== -1) {
+          currentMatches.push({ title: title, tags: tags });
+        }
+      }
+      if (!currentMatches.length) {
+        list.innerHTML = '<p style="margin:6px 0;color:#666">没有匹配的条目。</p>';
+        return;
+      }
+      currentMatches.forEach(function (item) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.style.cssText =
+          "text-align:left;border:1px solid #eee;background:#fafafa;color:#222;border-radius:8px;" +
+          "padding:8px 10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px";
+        var left = document.createElement("span");
+        left.textContent = item.title;
+        left.style.fontWeight = "500";
+        btn.appendChild(left);
+        if (item.tags.length) {
+          var right = document.createElement("span");
+          right.textContent = item.tags.join(", ");
+          right.style.cssText = "font-size:12px;color:#666";
+          btn.appendChild(right);
+        }
+        btn.onclick = function () { navigateTo(item.title); };
+        list.appendChild(btn);
+      });
+    }
+
+    function onEsc(e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+    }
+
+    input.addEventListener("input", renderList);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && currentMatches.length > 0) {
+        e.preventDefault();
+        navigateTo(currentMatches[0].title);
+      }
+    });
+    closeBtn.onclick = close;
+    overlay.onclick = close;
+    document.addEventListener("keydown", onEsc, true);
+
+    box.appendChild(header);
+    box.appendChild(input);
+    box.appendChild(list);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    renderList();
+    setTimeout(function () { input.focus(); }, 0);
+  }
+
+  window.addEventListener("keydown", function (event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (String(event.key).toLowerCase() !== "k") return;
+    var target = event.target;
+    var tag = target && target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || (target && target.isContentEditable)) return;
+    event.preventDefault();
+    showPalette();
+  });
+
+  // Export Markdown dialog ("导出 Markdown" button).
+  function twTextToMarkdown(text) {
+    return String(text || "")
+      .split(/\r?\n/)
+      .map(function (line) {
+        var headingMatch = line.match(/^(!{1,6})\s*(.*)$/);
+        if (headingMatch) {
+          return "#".repeat(headingMatch[1].length) + " " + headingMatch[2];
+        }
+        var bulletMatch = line.match(/^(\*+)\s+(.*)$/);
+        if (bulletMatch) {
+          return "  ".repeat(bulletMatch[1].length - 1) + "- " + bulletMatch[2];
+        }
+        return line;
+      })
+      .join("\n");
+  }
+
+  function showExport() {
+    var existing = document.getElementById("__dopame_export");
+    if (existing) existing.remove();
+
+    var tw = window.$tw;
+    var titles = tw && tw.wiki ? tw.wiki.filterTiddlers("[!is[system]]") : [];
+    var allTagsMap = {};
+    titles.forEach(function (title) {
+      var tiddler = tw.wiki.getTiddler(title);
+      var tags = (tiddler && tiddler.fields.tags) || [];
+      tags.forEach(function (tag) { allTagsMap[tag] = true; });
+    });
+    var allTags = Object.keys(allTagsMap).sort();
+
+    var overlay = document.createElement("div");
+    overlay.id = "__dopame_export";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "导出 Markdown");
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.35);" +
+      "display:flex;align-items:center;justify-content:center;padding:16px";
+
+    var box = document.createElement("div");
+    box.style.cssText =
+      "width:min(640px,94vw);max-height:85vh;display:flex;flex-direction:column;gap:10px;" +
+      "background:#fff;color:#222;border:1px solid #ccc;border-radius:12px;padding:16px;" +
+      "box-shadow:0 12px 32px rgba(0,0,0,.22);font:14px/1.5 system-ui";
+    box.onclick = function (e) { e.stopPropagation(); };
+
+    var header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px";
+    header.innerHTML = "<strong>导出 Markdown</strong>";
+    var closeTop = document.createElement("button");
+    closeTop.type = "button";
+    closeTop.setAttribute("aria-label", "关闭导出");
+    closeTop.textContent = "✕";
+    closeTop.style.cssText = "border:0;background:transparent;font-size:16px;cursor:pointer;line-height:1";
+    header.appendChild(closeTop);
+
+    var filterRow = document.createElement("div");
+    filterRow.style.cssText = "display:flex;align-items:center;gap:8px";
+    var filterLabel = document.createElement("label");
+    filterLabel.textContent = "按标签筛选：";
+    filterLabel.setAttribute("for", "__dopame_export_tag");
+    var select = document.createElement("select");
+    select.id = "__dopame_export_tag";
+    select.setAttribute("aria-label", "按标签筛选");
+    select.style.cssText = "border:1px solid #bbb;border-radius:6px;padding:4px 8px;font:13px system-ui";
+    var allOpt = document.createElement("option");
+    allOpt.value = "";
+    allOpt.textContent = "全部条目";
+    select.appendChild(allOpt);
+    allTags.forEach(function (tag) {
+      var opt = document.createElement("option");
+      opt.value = tag;
+      opt.textContent = tag;
+      select.appendChild(opt);
+    });
+    filterRow.appendChild(filterLabel);
+    filterRow.appendChild(select);
+
+    var textarea = document.createElement("textarea");
+    textarea.readOnly = true;
+    textarea.setAttribute("aria-label", "Markdown 内容");
+    textarea.style.cssText =
+      "width:100%;height:300px;box-sizing:border-box;border:1px solid #ccc;border-radius:8px;" +
+      "padding:10px;font:13px/1.5 ui-monospace,monospace;resize:vertical";
+
+    var statusEl = document.createElement("p");
+    statusEl.setAttribute("role", "status");
+    statusEl.style.cssText = "margin:0;font-size:13px;color:#1b6e35;min-height:18px";
+
+    var exportedCount = 0;
+    function rebuildMarkdown() {
+      var selectedTag = select.value;
+      var blocks = [];
+      titles.forEach(function (title) {
+        var tiddler = tw.wiki.getTiddler(title);
+        var tags = (tiddler && tiddler.fields.tags) || [];
+        if (selectedTag && tags.indexOf(selectedTag) === -1) return;
+        var text = tw.wiki.getTiddlerText(title) || "";
+        var md = "# " + title + "\n\n";
+        if (tags.length) md += "> 标签: " + tags.join(", ") + "\n\n";
+        md += twTextToMarkdown(text).trim();
+        blocks.push(md.trim());
+      });
+      exportedCount = blocks.length;
+      textarea.value = blocks.join("\n\n---\n\n");
+      statusEl.textContent = "";
+    }
+
+    var footer = document.createElement("div");
+    footer.style.cssText = "display:flex;justify-content:flex-end;gap:8px";
+    var copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.textContent = "复制 Markdown";
+    copyBtn.style.cssText =
+      "border:1px solid #0b57d0;background:#0b57d0;color:#fff;border-radius:6px;padding:6px 14px;cursor:pointer";
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "关闭";
+    closeBtn.style.cssText =
+      "border:1px solid #ccc;background:#f7f7f7;color:#222;border-radius:6px;padding:6px 14px;cursor:pointer";
+    footer.appendChild(copyBtn);
+    footer.appendChild(closeBtn);
+
+    function close() {
+      document.removeEventListener("keydown", onEsc, true);
+      overlay.remove();
+    }
+    function onEsc(e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      }
+    }
+
+    select.onchange = rebuildMarkdown;
+    copyBtn.onclick = function () {
+      var md = textarea.value;
+      var done = function () {
+        statusEl.textContent = "已复制 " + exportedCount + " 条笔记的 Markdown";
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(md).then(done).catch(function () {
+          textarea.select();
+          document.execCommand("copy");
+          done();
+        });
+      } else {
+        textarea.select();
+        document.execCommand("copy");
+        done();
+      }
+    };
+    closeTop.onclick = close;
+    closeBtn.onclick = close;
+    overlay.onclick = close;
+    document.addEventListener("keydown", onEsc, true);
+
+    rebuildMarkdown();
+    box.appendChild(header);
+    box.appendChild(filterRow);
+    box.appendChild(textarea);
+    box.appendChild(statusEl);
+    box.appendChild(footer);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      addStatsButton();
-      addNewWindowButton();
-    });
+    document.addEventListener("DOMContentLoaded", addToolbar);
   } else {
-    addStatsButton();
-    addNewWindowButton();
+    addToolbar();
   }
 })();
 
