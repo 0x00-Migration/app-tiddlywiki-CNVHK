@@ -1,0 +1,98 @@
+{
+  "$schema": "./acde.config.schema.json",
+  "type": "app",
+  "id": "tiddlywiki",
+  "label": "TiddlyWiki",
+  "icon": "accessories-dictionary",
+  "entry": "/",
+  "multiple": true,
+  "capabilities": {},
+  "optional": [],
+  "services": [],
+  "requests": [],
+  "schemes": [],
+  "actions": [
+    {
+      "name": "create_tiddler",
+      "description": "在 TiddlyWiki 里新建一条笔记（条目）：给出条目名、正文和标签，保存到维基里。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "description": "条目名，必填，也是笔记的标题" },
+          "text": { "type": "string", "description": "正文（TiddlyWiki 的 wiki 文本语法）" },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "标签列表，可以为空"
+          }
+        },
+        "required": ["title"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "message": { "type": "string" }
+        }
+      },
+      "annotations": { "destructive": false, "toolRisk": "readOnly" }
+    },
+    {
+      "name": "search_tiddlers",
+      "description": "在 TiddlyWiki 里按关键字搜索条目，匹配条目名和正文，返回命中的条目名、标签和正文摘录。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "description": "关键字；留空则列出最近的条目" },
+          "limit": { "type": "number", "description": "最多返回几条，默认 10，最大 50" }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "number" },
+          "tiddlers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string" },
+                "tags": { "type": "array", "items": { "type": "string" } },
+                "excerpt": { "type": "string" }
+              }
+            }
+          },
+          "message": { "type": "string" }
+        }
+      },
+      "annotations": { "destructive": false, "toolRisk": "readOnly" }
+    },
+    {
+      "name": "get_tiddler",
+      "description": "读出 TiddlyWiki 里某一条目的正文和标签，按条目名查。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "description": "条目名，必填" }
+        },
+        "required": ["title"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "text": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "annotations": { "destructive": false, "toolRisk": "readOnly" }
+    }
+  ],
+  "backend": {
+    "entry": "server.ts",
+    "port": 3000,
+    "files": ["tiddlywiki", "wiki-template", "dopame.js"]
+  }
+}
+
