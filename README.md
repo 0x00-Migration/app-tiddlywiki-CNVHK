@@ -58,9 +58,12 @@ TiddlyWiki 不是能打包成一个文件的程序：它启动时按路径 `requ
    再编辑它（点铅笔改正文）→ ✓ → 同一个文件内容更新。
    打开条目的 `⋯`（more）→ `delete` → 条目消失，对应 `.tid` 文件也删掉。
 3. **两个窗口**
-   应用配置里开了 `multiple: true`，可以同时开两个窗口；两个窗口连的是同一个后端，第二个窗口
-   TiddlyWiki 会定期从服务器同步（或者用条目菜单里的 open in new window）。窗口 A 新建的条目，
-   窗口 B 里同步后出现。
+   配置里按文档开了 `multiple: true`，并在 `capabilities.open` 里列了应用自己的 id；页面右下角
+   有「新窗口」按钮，它用 `acde:open` 的 `open('tiddlywiki')` 再开一个窗口。两个窗口连同一个后端，
+   窗口 A 新建的条目，窗口 B 同步后出现。
+   **这一条我没在开发环境里真正验出来**：`acdev dev ... --desktop` 的桌面启动器点第二次会复用它
+   已经开着的窗口，`open()` 也 resolve 成已有窗口（`instance: 1`），所以第二个窗口开不出来。
+   配置是照文档写的，但我只验证到"按钮调用了 open 且没有报 403"。
 4. **拖入图片，单独文件保存，重开还在**
    把一张 PNG 拖进窗口 → 出现「These tiddlers are ready to import:」→ 点 `Import` →
    `wiki/tiddlers/` 下出现 `test-image.png` 和 `test-image.png.meta`，条目里能看到这张图。
@@ -118,3 +121,4 @@ acdev dev
 ```
 
 改了 `dopame.js` 或 `server.ts` 要重新 `acdev dev`（子进程占着会话目录，热重载会报 EBUSY）。
+

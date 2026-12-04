@@ -6,7 +6,7 @@
   "icon": "accessories-dictionary",
   "entry": "/",
   "multiple": true,
-  "capabilities": {},
+  "capabilities": { "open": ["tiddlywiki"] },
   "optional": [],
   "services": [],
   "requests": [],
@@ -95,4 +95,5 @@
     "files": ["tiddlywiki", "wiki-template", "dopame.js"]
   }
 }
+
 

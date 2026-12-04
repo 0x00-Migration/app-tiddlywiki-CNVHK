@@ -224,10 +224,44 @@
     document.body.appendChild(button);
   }
 
+  // Dopame has no launcher gesture for a second window: an app opens one with acde:open.
+  // The config allows it (multiple + capabilities.open) and this button asks for it.
+  function openSecondWindow() {
+    import("acde:open")
+      .then(function (module) {
+        return module.open("tiddlywiki");
+      })
+      .catch(function (error) {
+        var panel = document.getElementById("__dopame_stats");
+        if (panel) panel.textContent = "打不开新窗口：" + String(error);
+        else alert("打不开新窗口：" + String(error));
+      });
+  }
+
+  function addNewWindowButton() {
+    if (document.getElementById("__dopame_newwindow")) return;
+    var button = document.createElement("button");
+    button.id = "__dopame_newwindow";
+    button.type = "button";
+    button.textContent = "新窗口";
+    button.title = "再开一个 TiddlyWiki 窗口，两个窗口共用同一份维基";
+    button.style.cssText =
+      "position:fixed;right:16px;bottom:56px;z-index:2147483646;border:1px solid #bbb;" +
+      "background:#fafafa;color:#222;border-radius:999px;padding:6px 14px;cursor:pointer;" +
+      "font:13px/1.2 system-ui;box-shadow:0 2px 8px rgba(0,0,0,.12)";
+    button.onclick = openSecondWindow;
+    document.body.appendChild(button);
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", addStatsButton);
+    document.addEventListener("DOMContentLoaded", function () {
+      addStatsButton();
+      addNewWindowButton();
+    });
   } else {
     addStatsButton();
+    addNewWindowButton();
   }
 })();
+
 
